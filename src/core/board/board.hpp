@@ -31,8 +31,8 @@ public:
     void setStartPosition();
 
     /**
-     * @brief Set the board from a FEN string.
-     * @return true if parsing succeeded.
+     * @brief Set the board from a FEN string (syntax only; see GameState for legality).
+     * @return true if parsing succeeded. On failure the board is unchanged.
      */
     bool setFromFEN(const std::string& fen);
 

@@ -20,6 +20,7 @@
 #include "../../core/move/move.hpp"
 #include "../transposition/tt.hpp"
 #include "../ordering/moveorder.hpp"
+#include <atomic>
 
 namespace chess {
 
@@ -57,8 +58,17 @@ public:
 
     /**
      * @brief Stop the search (can be called from another thread).
+     *
+     * The request stays pending until clearStop(), so a stop that arrives before
+     * the search thread has started is not lost.
      */
-    void stop() { stopped_ = true; }
+    void stop() { stopRequested_ = true; }
+
+    /** @brief Withdraw a stop request. Call only while no search is running. */
+    void clearStop() { stopRequested_ = false; }
+
+    /** @brief True if stop() was called and not yet cleared. */
+    bool stopRequested() const { return stopRequested_.load(std::memory_order_relaxed); }
 
     /**
      * @brief Clear all search state (TT, killers, history).
@@ -78,14 +88,16 @@ private:
     MoveOrderer orderer_;
 
     // Search state
-    bool stopped_;
+    std::atomic<bool> stopRequested_;  // Set by stop(), possibly from another thread
+    bool timeUp_;                      // Set by checkTime(), reset for every search
     int nodes_;
     int64_t startTime_;
     int64_t timeLimitMs_;
 
     // Principal Variation tracking
-    Move pvTable_[MAX_DEPTH][MAX_DEPTH];
-    int pvLength_[MAX_DEPTH];
+    // (leaf nodes sit at ply == depth, so MAX_DEPTH itself is a valid index)
+    Move pvTable_[MAX_DEPTH + 1][MAX_DEPTH + 1];
+    int pvLength_[MAX_DEPTH + 1];
 
     /**
      * @brief Alpha-Beta search with fail-soft.
@@ -108,9 +120,15 @@ private:
     int quiescence(GameState& state, int alpha, int beta, int ply);
 
     /**
-     * @brief Check if we should stop searching (time limit reached).
+     * @brief Count a node and, every 2048 nodes, stop the search if time is up.
      */
-    bool shouldStop() const;
+    void countNode();
+
+    /** @brief True if the current search must unwind. */
+    bool isStopped() const { return timeUp_ || stopRequested(); }
+
+    /** @brief Stop the search if the time limit has been reached. */
+    void checkTime();
 
     /**
      * @brief Get current time in milliseconds.

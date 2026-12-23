@@ -17,6 +17,8 @@
 #include "engine/search/search.hpp"
 #include "engine/evaluation/evaluation.hpp"
 #include "utils/notation.hpp"
+#include <chrono>
+#include <thread>
 
 using namespace chess;
 
@@ -136,4 +138,57 @@ TEST_F(SearchTest, TranspositionTableKeepsMateScores) {
         ASSERT_TRUE(tt.probe(42, entry));
         EXPECT_EQ(entry.score, score);
     }
+}
+
+// ============================================================================
+// Stop Tests
+// ============================================================================
+
+TEST_F(SearchTest, StopFromAnotherThreadEndsSearch) {
+    SearchLimits limits;
+    limits.infinite = true;
+    SearchResult result;
+    const std::string before = state.toFEN();
+
+    std::thread worker([&] { result = engine.findBestMove(state, limits); });
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    auto stopTime = std::chrono::steady_clock::now();
+    engine.stop();
+    worker.join();
+    auto elapsed = std::chrono::steady_clock::now() - stopTime;
+
+    EXPECT_LT(elapsed, std::chrono::seconds(1));
+    EXPECT_FALSE(result.bestMove.isNull());
+    EXPECT_EQ(state.toFEN(), before);  // every move was unmade
+}
+
+TEST_F(SearchTest, StopBeforeStartIsNotLostAndStillGivesMove) {
+    SearchLimits limits;
+    limits.infinite = true;
+    engine.stop();
+    EXPECT_FALSE(engine.findBestMove(state, limits).bestMove.isNull());
+
+    // After clearing the request the engine searches normally again
+    engine.clearStop();
+    limits.infinite = false;
+    limits.maxDepth = 3;
+    EXPECT_EQ(engine.findBestMove(state, limits).depth, 3);
+}
+
+TEST_F(SearchTest, TimeoutDoesNotAffectNextSearch) {
+    SearchLimits limits;
+    limits.moveTimeMs = 20;
+    engine.findBestMove(state, limits);
+
+    limits.moveTimeMs = 0;
+    limits.maxDepth = 4;
+    EXPECT_EQ(engine.findBestMove(state, limits).depth, 4);
+}
+
+TEST_F(SearchTest, DepthBeyondMaximumIsClamped) {
+    // Locked pawns: every depth finishes at once, so MAX_DEPTH is really reached
+    state.setFromFEN("7k/8/8/p1p1p1p1/P1P1P1P1/8/8/K7 w - - 0 1");
+    SearchLimits limits;
+    limits.maxDepth = 1000;
+    EXPECT_EQ(engine.findBestMove(state, limits).depth, Search::MAX_DEPTH);
 }

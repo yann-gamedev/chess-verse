@@ -13,6 +13,8 @@
 #include <iostream>
 #include <cctype>
 #include <cassert>
+#include <charconv>
+#include <system_error>
 
 namespace chess {
 
@@ -64,8 +66,19 @@ static Piece charToPiece(char c) {
     }
 }
 
+/**
+ * @brief Parse a non-negative move counter without throwing.
+ */
+static bool parseCounter(const std::string& token, int& value) {
+    constexpr int MAX_COUNTER = 1000000;
+    const char* end = token.data() + token.size();
+    auto [ptr, ec] = std::from_chars(token.data(), end, value);
+    return ec == std::errc() && ptr == end && value >= 0 && value <= MAX_COUNTER;
+}
+
 bool Board::setFromFEN(const std::string& fen) {
-    clear();
+    // Parse into a separate board so that a bad FEN leaves this one unchanged
+    Board next;
     std::istringstream ss(fen);
     std::string token;
 
@@ -75,37 +88,37 @@ bool Board::setFromFEN(const std::string& fen) {
     int rank = RANK_8, file = FILE_A;
     for (char c : token) {
         if (c == '/') {
+            if (file != NUM_FILES || rank == RANK_1) return false;
             rank--;
             file = FILE_A;
         } else if (c >= '1' && c <= '8') {
             file += (c - '0');
+            if (file > NUM_FILES) return false;
         } else {
             Piece p = charToPiece(c);
-            if (p == NO_PIECE) return false;
-            if (file > FILE_H || rank < RANK_1) return false;
+            if (p == NO_PIECE || file > FILE_H) return false;
 
-            Square sq = makeSquare(static_cast<File>(file), static_cast<Rank>(rank));
-            setPiece(sq, p);
+            next.setPiece(makeSquare(static_cast<File>(file), static_cast<Rank>(rank)), p);
             file++;
         }
     }
+    if (rank != RANK_1 || file != NUM_FILES) return false;
 
     // 2. Side to move
     if (!(ss >> token)) return false;
-    if (token == "w") sideToMove_ = WHITE;
-    else if (token == "b") sideToMove_ = BLACK;
+    if (token == "w") next.sideToMove_ = WHITE;
+    else if (token == "b") next.sideToMove_ = BLACK;
     else return false;
 
     // 3. Castling rights
     if (!(ss >> token)) return false;
-    castlingRights_ = NO_CASTLING;
     if (token != "-") {
         for (char c : token) {
             switch (c) {
-                case 'K': castlingRights_ |= WHITE_OO;  break;
-                case 'Q': castlingRights_ |= WHITE_OOO; break;
-                case 'k': castlingRights_ |= BLACK_OO;  break;
-                case 'q': castlingRights_ |= BLACK_OOO; break;
+                case 'K': next.castlingRights_ |= WHITE_OO;  break;
+                case 'Q': next.castlingRights_ |= WHITE_OOO; break;
+                case 'k': next.castlingRights_ |= BLACK_OO;  break;
+                case 'q': next.castlingRights_ |= BLACK_OOO; break;
                 default: return false;
             }
         }
@@ -113,26 +126,19 @@ bool Board::setFromFEN(const std::string& fen) {
 
     // 4. En passant square
     if (!(ss >> token)) return false;
-    if (token == "-") {
-        enPassantSq_ = NO_SQUARE;
-    } else {
+    if (token != "-") {
         if (token.size() != 2) return false;
         int f = token[0] - 'a';
         int r = token[1] - '1';
         if (f < 0 || f > 7 || r < 0 || r > 7) return false;
-        enPassantSq_ = makeSquare(static_cast<File>(f), static_cast<Rank>(r));
+        next.enPassantSq_ = makeSquare(static_cast<File>(f), static_cast<Rank>(r));
     }
 
-    // 5. Halfmove clock (optional)
-    if (ss >> token) {
-        halfmoveClock_ = std::stoi(token);
-    }
+    // 5. Halfmove clock and 6. fullmove number (both optional)
+    if (ss >> token && !parseCounter(token, next.halfmoveClock_)) return false;
+    if (ss >> token && !parseCounter(token, next.fullmoveNumber_)) return false;
 
-    // 6. Fullmove number (optional)
-    if (ss >> token) {
-        fullmoveNumber_ = std::stoi(token);
-    }
-
+    *this = next;
     return true;
 }
 

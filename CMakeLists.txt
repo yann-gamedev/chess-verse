@@ -36,6 +36,11 @@ set(CHESS_VERSE_SOURCES
 add_library(chess_verse_lib STATIC ${CHESS_VERSE_SOURCES})
 target_include_directories(chess_verse_lib PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
+# The UCI loop searches in a background thread
+set(THREADS_PREFER_PTHREAD_FLAG ON)
+find_package(Threads REQUIRED)
+target_link_libraries(chess_verse_lib PUBLIC Threads::Threads)
+
 # Main executable
 add_executable(chess-verse src/main.cpp)
 target_link_libraries(chess-verse PRIVATE chess_verse_lib)

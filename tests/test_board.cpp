@@ -8,6 +8,7 @@
 #include "core/board/bitboard.hpp"
 #include "core/pieces/attacks.hpp"
 #include "core/game/zobrist.hpp"
+#include "core/game/gamestate.hpp"
 
 using namespace chess;
 
@@ -140,4 +141,68 @@ TEST_F(BoardTest, ConsistencyStartPosition) {
 TEST_F(BoardTest, ConsistencyAfterMoves) {
     board.setFromFEN("r1bqkbnr/pppppppp/2n5/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 1 2");
     EXPECT_TRUE(board.isConsistent());
+}
+
+// ============================================================================
+// Invalid FEN Tests
+// ============================================================================
+
+TEST_F(BoardTest, MalformedFENIsRejectedAndBoardUnchanged) {
+    board.setStartPosition();
+    const std::string before = board.toFEN();
+    for (const char* fen : {
+            "",
+            "4k3/8/8/8/8/8/8/4K3",                 // missing fields
+            "4k3/8/8/8/8/8/4K3 w - - 0 1",         // seven ranks
+            "4k3/8/8/8/8/8/8/4K3/8 w - - 0 1",     // nine ranks
+            "4k4/8/8/8/8/8/8/4K3 w - - 0 1",       // nine files
+            "4k2/8/8/8/8/8/8/4K3 w - - 0 1",       // seven files
+            "4k3/8/8/8/8/8/8/4X3 w - - 0 1",       // unknown piece
+            "4k3/8/8/8/8/8/8/4K3 x - - 0 1",
+            "4k3/8/8/8/8/8/8/4K3 w Z - 0 1",
+            "4k3/8/8/8/8/8/8/4K3 w - z9 0 1",
+            "4k3/8/8/8/8/8/8/4K3 w - - x 1",
+            "4k3/8/8/8/8/8/8/4K3 w - - 0 1x",
+            "4k3/8/8/8/8/8/8/4K3 w - - -1 1",
+            "4k3/8/8/8/8/8/8/4K3 w - - 99999999999999 1"}) {
+        EXPECT_FALSE(board.setFromFEN(fen)) << fen;
+        EXPECT_EQ(board.toFEN(), before) << fen;
+    }
+}
+
+TEST_F(BoardTest, FENCountersAreOptional) {
+    EXPECT_TRUE(board.setFromFEN("4k3/8/8/8/8/8/8/4K3 w - -"));
+    EXPECT_EQ(board.toFEN(), "4k3/8/8/8/8/8/8/4K3 w - - 0 1");
+}
+
+TEST_F(BoardTest, UnplayablePositionIsRejectedAndStateUnchanged) {
+    GameState state;
+    const std::string before = state.toFEN();
+    const uint64_t hash = state.hash();
+    for (const char* fen : {
+            "8/8/8/8/8/8/8/8 w - - 0 1",                 // no kings
+            "4k3/8/8/8/8/8/8/8 w - - 0 1",               // one king
+            "4k3/8/8/8/8/8/8/K3K3 w - - 0 1",            // two white kings
+            "P3k3/8/8/8/8/8/8/4K3 w - - 0 1",            // pawn on rank 8
+            "4k3/8/8/8/8/8/8/p3K3 w - - 0 1",            // pawn on rank 1
+            "4k3/8/8/8/8/8/8/4RK2 w - - 0 1",            // Black in check, White to move
+            "4k3/8/8/8/8/P7/PPPPPPPP/4K3 w - - 0 1",     // nine pawns
+            "7k/8/8/QQQQQ3/QQQQQ3/8/8/K7 b - - 0 1"}) {  // ten queens
+        EXPECT_FALSE(state.setFromFEN(fen)) << fen;
+        EXPECT_EQ(state.toFEN(), before) << fen;
+        EXPECT_EQ(state.hash(), hash) << fen;
+    }
+}
+
+TEST_F(BoardTest, ImpossibleRightsAreDropped) {
+    GameState state;
+    // Rook missing on h1, black king not on e8
+    ASSERT_TRUE(state.setFromFEN("r2k3r/8/8/8/8/8/8/R3K3 w KQkq - 0 1"));
+    EXPECT_EQ(state.board().castlingRights(), WHITE_OOO);
+    // No black pawn on e5 to capture
+    ASSERT_TRUE(state.setFromFEN("4k3/8/8/3P4/8/8/8/4K3 w - e6 0 1"));
+    EXPECT_EQ(state.board().enPassantSquare(), NO_SQUARE);
+    // A genuine en passant square is kept
+    ASSERT_TRUE(state.setFromFEN("4k3/8/8/3Pp3/8/8/8/4K3 w - e6 0 1"));
+    EXPECT_EQ(state.board().enPassantSquare(), E6);
 }

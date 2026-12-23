@@ -39,6 +39,16 @@ public:
     // ========================================================================
 
     void setStartPosition();
+
+    /**
+     * @brief Set the position from a FEN string.
+     *
+     * Rejects positions the engine cannot play from (missing kings, pawns on the
+     * back ranks, impossible material, side not to move in check). Castling rights
+     * and en passant squares that do not fit the position are dropped.
+     *
+     * @return true on success. On failure the state is unchanged.
+     */
     bool setFromFEN(const std::string& fen);
     std::string toFEN() const { return board_.toFEN(); }
 

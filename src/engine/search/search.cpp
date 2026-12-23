@@ -18,7 +18,8 @@
 #include "../evaluation/pst.hpp"
 #include "../../core/move/movegen.hpp"
 #include "../../utils/notation.hpp"
-#include <iostream>
+#include "../../utils/output.hpp"
+#include <sstream>
 #include <chrono>
 #include <algorithm>
 #include <cmath>
@@ -43,14 +44,15 @@ static int scoreFromTT(int score, int ply) {
 }
 
 Search::Search()
-    : tt_(64), stopped_(false), nodes_(0), startTime_(0), timeLimitMs_(0) {
+    : tt_(64), stopRequested_(false), timeUp_(false), nodes_(0), startTime_(0), timeLimitMs_(0) {
     clear();
 }
 
 void Search::clear() {
     tt_.clear();
     orderer_.clear();
-    stopped_ = false;
+    stopRequested_ = false;
+    timeUp_ = false;
     nodes_ = 0;
 }
 
@@ -60,12 +62,15 @@ int64_t Search::currentTimeMs() {
         now.time_since_epoch()).count();
 }
 
-bool Search::shouldStop() const {
-    if (stopped_) return true;
-    if (timeLimitMs_ > 0) {
-        return (currentTimeMs() - startTime_) >= timeLimitMs_;
+void Search::checkTime() {
+    if (timeLimitMs_ > 0 && currentTimeMs() - startTime_ >= timeLimitMs_) {
+        timeUp_ = true;
     }
-    return false;
+}
+
+void Search::countNode() {
+    nodes_++;
+    if ((nodes_ & 2047) == 0) checkTime();
 }
 
 // ============================================================================
@@ -73,15 +78,15 @@ bool Search::shouldStop() const {
 // ============================================================================
 
 SearchResult Search::findBestMove(GameState& state, const SearchLimits& limits) {
-    stopped_ = false;
     nodes_ = 0;
+    timeUp_ = false;
     startTime_ = currentTimeMs();
     timeLimitMs_ = limits.moveTimeMs;
 
     tt_.newSearch();
 
     // Initialize PV
-    for (int i = 0; i < MAX_DEPTH; ++i) {
+    for (int i = 0; i <= MAX_DEPTH; ++i) {
         pvLength_[i] = 0;
     }
 
@@ -106,12 +111,16 @@ SearchResult Search::findBestMove(GameState& state, const SearchLimits& limits) 
         return result;
     }
 
+    // Fallback in case we are stopped before depth 1 completes
+    result.bestMove = rootMoves[0];
+
     // Iterative deepening: search depth 1, 2, 3, ... up to max
-    for (int depth = 1; depth <= limits.maxDepth; ++depth) {
+    int maxDepth = std::min<int>(limits.maxDepth, MAX_DEPTH);
+    for (int depth = 1; depth <= maxDepth; ++depth) {
         int score = alphaBeta(state, depth, -eval::MATE_SCORE, eval::MATE_SCORE, 0);
 
-        // Check if search was aborted
-        if (shouldStop() && depth > 1) break;
+        // An aborted iteration has no usable score
+        if (isStopped()) break;
 
         // Update result with the completed depth
         result.depth = depth;
@@ -128,22 +137,24 @@ SearchResult Search::findBestMove(GameState& state, const SearchLimits& limits) 
         int64_t elapsed = result.timeMs;
         int64_t nps = (elapsed > 0) ? (static_cast<int64_t>(nodes_) * 1000 / elapsed) : 0;
 
-        std::cout << "info depth " << depth
-                  << " score cp " << score
-                  << " nodes " << nodes_
-                  << " time " << elapsed
-                  << " nps " << nps
-                  << " hashfull " << tt_.hashfull();
-
-        // Print PV
-        std::cout << " pv";
+        std::ostringstream info;
+        info << "info depth " << depth
+             << " score cp " << score
+             << " nodes " << nodes_
+             << " time " << elapsed
+             << " nps " << nps
+             << " hashfull " << tt_.hashfull()
+             << " pv";
         for (int i = 0; i < pvLength_[0]; ++i) {
-            std::cout << " " << notation::moveToUCI(pvTable_[0][i]);
+            info << " " << notation::moveToUCI(pvTable_[0][i]);
         }
-        std::cout << std::endl;
+        printLine(info.str());
 
         // Mate found: no need to search deeper
         if (std::abs(score) > eval::MATE_SCORE - 100) break;
+
+        checkTime();
+        if (isStopped()) break;
     }
 
     return result;
@@ -167,11 +178,8 @@ int Search::alphaBeta(GameState& state, int depth, int alpha, int beta, int ply)
         return quiescence(state, alpha, beta, ply);
     }
 
-    // Periodically check time (every 4096 nodes to avoid overhead)
-    nodes_++;
-    if ((nodes_ & 4095) == 0 && shouldStop()) {
-        return 0;
-    }
+    countNode();
+    if (isStopped()) return 0;
 
     // ---- Transposition Table Probe ----
     TTEntry ttEntry;
@@ -225,8 +233,8 @@ int Search::alphaBeta(GameState& state, int depth, int alpha, int beta, int ply)
         // Unmake the move
         state.unmakeMove(move, undo);
 
-        // Time check
-        if (shouldStop()) return 0;
+        // The child score is meaningless if the search was aborted
+        if (isStopped()) return 0;
 
         if (score > bestScore) {
             bestScore = score;
@@ -269,7 +277,8 @@ int Search::alphaBeta(GameState& state, int depth, int alpha, int beta, int ply)
 // ============================================================================
 
 int Search::quiescence(GameState& state, int alpha, int beta, int ply) {
-    nodes_++;
+    countNode();
+    if (isStopped()) return 0;
 
     // Stand-pat: evaluate the position as-is
     int standPat = eval::evaluate(state);
@@ -314,6 +323,7 @@ int Search::quiescence(GameState& state, int alpha, int beta, int ply) {
         int score = -quiescence(state, -beta, -alpha, ply + 1);
         state.unmakeMove(move, undo);
 
+        if (isStopped()) return 0;
         if (score >= beta) return beta;
         if (score > alpha) alpha = score;
     }

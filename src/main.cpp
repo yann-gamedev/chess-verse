@@ -30,11 +30,14 @@
 #include "engine/search/search.hpp"
 #include "engine/evaluation/evaluation.hpp"
 #include "utils/notation.hpp"
+#include "utils/output.hpp"
 #include "utils/timer.hpp"
 
+#include <chrono>
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace chess;
@@ -156,6 +159,46 @@ static void handlePosition(GameState& state, std::istringstream& ss) {
 }
 
 /**
+ * @brief Runs searches in the background so that the main loop keeps reading input.
+ *
+ * While a search is running, only this class may touch the engine. Commands that
+ * need the engine must call stop() first.
+ */
+class SearchThread {
+public:
+    explicit SearchThread(Search& engine) : engine_(engine) {}
+    ~SearchThread() { stop(); }
+
+    SearchThread(const SearchThread&) = delete;
+    SearchThread& operator=(const SearchThread&) = delete;
+
+    /** @brief Start searching a copy of the position; prints "bestmove" when done. */
+    void start(GameState state, SearchLimits limits) {
+        stop();
+        thread_ = std::thread([this, state, limits]() mutable {
+            SearchResult result = engine_.findBestMove(state, limits);
+            // UCI: "go infinite" must not answer before "stop"
+            while (limits.infinite && !engine_.stopRequested()) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+            printLine("bestmove " + notation::moveToUCI(result.bestMove));
+        });
+    }
+
+    /** @brief Stop any running search and wait until it has printed its move. */
+    void stop() {
+        if (!thread_.joinable()) return;
+        engine_.stop();
+        thread_.join();
+        engine_.clearStop();
+    }
+
+private:
+    Search& engine_;
+    std::thread thread_;
+};
+
+/**
  * @brief Handle the "go" UCI command.
  *
  * Format:
@@ -164,7 +207,7 @@ static void handlePosition(GameState& state, std::istringstream& ss) {
  *   go infinite
  *   go wtime N btime N [winc N] [binc N]
  */
-static void handleGo(GameState& state, Search& engine, std::istringstream& ss) {
+static void handleGo(const GameState& state, SearchThread& search, std::istringstream& ss) {
     SearchLimits limits;
     std::string token;
 
@@ -195,8 +238,7 @@ static void handleGo(GameState& state, Search& engine, std::istringstream& ss) {
         limits.maxDepth = 6;
     }
 
-    SearchResult result = engine.findBestMove(state, limits);
-    std::cout << "bestmove " << notation::moveToUCI(result.bestMove) << std::endl;
+    search.start(state, limits);
 }
 
 // ============================================================================
@@ -300,6 +342,7 @@ int main() {
 
     GameState state;
     Search engine;
+    SearchThread search(engine);
 
     std::string line;
 
@@ -319,9 +362,10 @@ int main() {
             std::cout << "uciok" << std::endl;
         }
         else if (cmd == "isready") {
-            std::cout << "readyok" << std::endl;
+            printLine("readyok");
         }
         else if (cmd == "ucinewgame") {
+            search.stop();
             engine.clear();
             state.setStartPosition();
         }
@@ -329,10 +373,10 @@ int main() {
             handlePosition(state, ss);
         }
         else if (cmd == "go") {
-            handleGo(state, engine, ss);
+            handleGo(state, search, ss);
         }
         else if (cmd == "stop") {
-            engine.stop();
+            search.stop();
         }
         else if (cmd == "setoption") {
             std::string token;
@@ -342,6 +386,7 @@ int main() {
                 ss >> token; // "value"
                 int sizeMB;
                 ss >> sizeMB;
+                search.stop();
                 engine.setHashSize(static_cast<size_t>(sizeMB));
             }
         }
@@ -377,10 +422,12 @@ int main() {
                       << "'s perspective)" << std::endl;
         }
         else if (cmd == "play") {
+            search.stop();
             playInteractive(state, engine);
         }
         else if (cmd == "bench") {
             // Quick benchmark: search starting position to depth 6
+            search.stop();
             state.setStartPosition();
             SearchLimits limits;
             limits.maxDepth = 6;

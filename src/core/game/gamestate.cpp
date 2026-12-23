@@ -12,6 +12,7 @@
 #include "gamestate.hpp"
 #include "zobrist.hpp"
 #include "../board/bitboard.hpp"
+#include <algorithm>
 #include <cassert>
 
 namespace chess {
@@ -58,8 +59,54 @@ void GameState::setStartPosition() {
     hashHistory_.push_back(hash_);
 }
 
+/**
+ * @brief Check that the engine can safely search a parsed position.
+ */
+static bool isPlayable(const Board& board) {
+    if ((board.pieces(W_PAWN) | board.pieces(B_PAWN)) & (RANK_1_BB | RANK_8_BB)) return false;
+
+    for (Color c : {WHITE, BLACK}) {
+        auto count = [&](PieceType pt) { return bitboard::popcount(board.pieces(c, pt)); };
+        if (count(KING) != 1) return false;
+
+        // Every piece beyond the starting set must have been a pawn. This also
+        // keeps the number of moves within MoveList::MAX_MOVES.
+        int promoted = std::max(0, count(KNIGHT) - 2) + std::max(0, count(BISHOP) - 2)
+                     + std::max(0, count(ROOK) - 2) + std::max(0, count(QUEEN) - 1);
+        if (count(PAWN) + promoted > 8) return false;
+    }
+
+    // Otherwise the side to move could capture the king
+    return !board.isInCheck(~board.sideToMove());
+}
+
+/**
+ * @brief Drop castling rights and en passant squares that the pieces contradict.
+ */
+static void dropImpossibleRights(Board& board) {
+    CastlingRight rights = board.castlingRights();
+    if (board.pieceAt(E1) != W_KING || board.pieceAt(H1) != W_ROOK) rights &= ~WHITE_OO;
+    if (board.pieceAt(E1) != W_KING || board.pieceAt(A1) != W_ROOK) rights &= ~WHITE_OOO;
+    if (board.pieceAt(E8) != B_KING || board.pieceAt(H8) != B_ROOK) rights &= ~BLACK_OO;
+    if (board.pieceAt(E8) != B_KING || board.pieceAt(A8) != B_ROOK) rights &= ~BLACK_OOO;
+    board.setCastlingRights(rights);
+
+    Square ep = board.enPassantSquare();
+    if (ep == NO_SQUARE) return;
+    bool whiteToMove = board.sideToMove() == WHITE;
+    Direction forward = whiteToMove ? NORTH : SOUTH;
+    bool valid = rankOf(ep) == (whiteToMove ? RANK_6 : RANK_3)
+              && board.pieceAt(ep) == NO_PIECE
+              && board.pieceAt(ep + forward) == NO_PIECE
+              && board.pieceAt(ep - forward) == makePiece(~board.sideToMove(), PAWN);
+    if (!valid) board.setEnPassantSquare(NO_SQUARE);
+}
+
 bool GameState::setFromFEN(const std::string& fen) {
-    if (!board_.setFromFEN(fen)) return false;
+    Board next;
+    if (!next.setFromFEN(fen) || !isPlayable(next)) return false;
+    dropImpossibleRights(next);
+    board_ = next;
     hash_ = computeHash();
     ply_ = 0;
     hashHistory_.clear();

@@ -20,6 +20,7 @@
 #include "../../core/board/bitboard.hpp"
 #include "../../core/pieces/attacks.hpp"
 #include "../../core/move/movegen.hpp"
+#include <algorithm>
 
 namespace chess {
 namespace eval {
@@ -38,16 +39,16 @@ static constexpr int TOTAL_PHASE = 4 * 1 + 4 * 1 + 4 * 2 + 2 * 4;  // = 24
  * @brief Calculate the game phase (0 = endgame, TOTAL_PHASE = middlegame).
  */
 static int calculatePhase(const Board& board) {
-    int phase = TOTAL_PHASE;
+    int phase = 0;
 
     for (int pt = KNIGHT; pt <= QUEEN; ++pt) {
         auto pieceType = static_cast<PieceType>(pt);
         int count = bitboard::popcount(board.pieces(WHITE, pieceType))
                   + bitboard::popcount(board.pieces(BLACK, pieceType));
-        phase -= count * PHASE_WEIGHTS[pt];
+        phase += count * PHASE_WEIGHTS[pt];
     }
 
-    return std::max(0, phase);  // Clamp to 0 minimum
+    return std::min(TOTAL_PHASE, phase);  // Promotions can exceed the starting material
 }
 
 // ============================================================================
@@ -69,8 +70,8 @@ static void evaluatePieces(const Board& board, Color color,
 
         while (bb) {
             Square sq = bitboard::popLsb(bb);
-            // For Black, mirror the square to use White-oriented tables
-            Square tableSq = (color == WHITE) ? sq : pst::mirror(sq);
+            // Tables are written with rank 8 first, so White needs the flip
+            Square tableSq = (color == WHITE) ? pst::mirror(sq) : sq;
 
             mgScore += PIECE_VALUES[pt] + mgPST[tableSq];
             egScore += PIECE_VALUES[pt] + egPST[tableSq];

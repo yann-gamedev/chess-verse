@@ -22,8 +22,25 @@
 #include <chrono>
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 namespace chess {
+
+static_assert(eval::MATE_SCORE <= INT16_MAX, "TTEntry stores scores as int16_t");
+
+// Mate scores count plies from the root, but a TT entry can be reached at any
+// ply. Store them relative to the node and convert back when probing.
+static int scoreToTT(int score, int ply) {
+    if (score > eval::MATE_THRESHOLD) return score + ply;
+    if (score < -eval::MATE_THRESHOLD) return score - ply;
+    return score;
+}
+
+static int scoreFromTT(int score, int ply) {
+    if (score > eval::MATE_THRESHOLD) return score - ply;
+    if (score < -eval::MATE_THRESHOLD) return score + ply;
+    return score;
+}
 
 Search::Search()
     : tt_(64), stopped_(false), nodes_(0), startTime_(0), timeLimitMs_(0) {
@@ -166,7 +183,7 @@ int Search::alphaBeta(GameState& state, int depth, int alpha, int beta, int ply)
 
         // Use the TT entry if the stored depth is sufficient
         if (ttEntry.depth >= depth && ply > 0) {
-            int ttScore = ttEntry.score;
+            int ttScore = scoreFromTT(ttEntry.score, ply);
 
             if (ttEntry.flag == TT_EXACT) return ttScore;
             if (ttEntry.flag == TT_ALPHA && ttScore <= alpha) return alpha;
@@ -242,7 +259,7 @@ int Search::alphaBeta(GameState& state, int depth, int alpha, int beta, int ply)
     }
 
     // Store result in TT
-    tt_.store(state.hash(), depth, bestScore, ttFlag, bestMove);
+    tt_.store(state.hash(), depth, scoreToTT(bestScore, ply), ttFlag, bestMove);
 
     return bestScore;
 }

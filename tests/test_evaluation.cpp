@@ -124,3 +124,24 @@ TEST_F(EvaluationTest, BishopPairBonus) {
     // The pair bonus adds ~30-50 cp beyond the material value
     EXPECT_GT(pairScore, singleScore);
 }
+
+TEST_F(EvaluationTest, KingPreferenceDependsOnPhase) {
+    // Full material: the king belongs at home
+    state.setFromFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1");
+    int homeMg = eval::evaluate(state);
+    state.setFromFEN("rnbqkbnr/pppppppp/8/8/4K3/8/PPPPPPPP/RNBQ1BNR w - - 0 1");
+    int centerMg = eval::evaluate(state);
+    EXPECT_GT(homeMg, centerMg);
+
+    // Pawns only: the king belongs in the center
+    state.setFromFEN("4k3/pppppppp/8/8/8/8/PPPPPPPP/4K3 w - - 0 1");
+    int homeEg = eval::evaluate(state);
+    state.setFromFEN("4k3/pppppppp/8/8/4K3/8/PPPPPPPP/8 w - - 0 1");
+    int centerEg = eval::evaluate(state);
+    EXPECT_GT(centerEg, homeEg);
+}
+
+TEST_F(EvaluationTest, KingPawnOpeningIsNotPenalized) {
+    state.setFromFEN("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1");
+    EXPECT_LT(eval::evaluate(state), 0);  // Black to move: White is better
+}

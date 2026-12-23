@@ -201,3 +201,41 @@ TEST_F(BitboardTest, RookAttacksBlocked) {
     EXPECT_TRUE(attacks & squareBB(E6));  // Blocker included
     EXPECT_FALSE(attacks & squareBB(E7)); // Beyond blocker
 }
+
+// Reference implementation: walk each ray until it hits a blocker.
+static Bitboard rayCast(Square sq, Bitboard occupancy, const int (&dirs)[4][2]) {
+    Bitboard result = EMPTY_BB;
+    for (const auto& d : dirs) {
+        int r = rankOf(sq) + d[0], f = fileOf(sq) + d[1];
+        for (; r >= 0 && r < 8 && f >= 0 && f < 8; r += d[0], f += d[1]) {
+            Bitboard bb = squareBB(makeSquare(static_cast<File>(f), static_cast<Rank>(r)));
+            result |= bb;
+            if (occupancy & bb) break;
+        }
+    }
+    return result;
+}
+
+// Checks every blocker subset on the open-board rays, so any magic collision fails.
+template <typename AttackFn>
+static void expectMatchesRayCast(AttackFn attackFn, const int (&dirs)[4][2]) {
+    for (int i = 0; i < NUM_SQUARES; ++i) {
+        auto sq = static_cast<Square>(i);
+        Bitboard rays = rayCast(sq, EMPTY_BB, dirs);
+        int wrong = 0;
+        Bitboard occ = EMPTY_BB;
+        do {
+            if (attackFn(sq, occ) != rayCast(sq, occ, dirs)) ++wrong;
+            occ = (occ - rays) & rays;
+        } while (occ);
+        EXPECT_EQ(wrong, 0) << "square index " << i;
+    }
+}
+
+TEST_F(BitboardTest, BishopAttacksMatchRayCast) {
+    expectMatchesRayCast(attacks::bishopAttacks, {{1, 1}, {1, -1}, {-1, 1}, {-1, -1}});
+}
+
+TEST_F(BitboardTest, RookAttacksMatchRayCast) {
+    expectMatchesRayCast(attacks::rookAttacks, {{1, 0}, {-1, 0}, {0, 1}, {0, -1}});
+}

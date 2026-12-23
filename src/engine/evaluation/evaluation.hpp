@@ -14,7 +14,10 @@ namespace chess {
 namespace eval {
 
 /** @brief Evaluation score constants. */
-constexpr int MATE_SCORE = 100000;
+// Must fit in the int16_t score field of TTEntry
+constexpr int MATE_SCORE = 32000;
+// Scores beyond this magnitude are mates; static evaluations stay well below it
+constexpr int MATE_THRESHOLD = MATE_SCORE - 1000;
 constexpr int DRAW_SCORE = 0;
 
 /**

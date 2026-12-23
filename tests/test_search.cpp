@@ -123,3 +123,17 @@ TEST_F(SearchTest, TimeLimitRespected) {
     // Should complete within roughly the time limit (with some tolerance)
     EXPECT_LT(result.timeMs, 2000);  // Generous upper bound
 }
+
+// ============================================================================
+// Transposition Table Tests
+// ============================================================================
+
+TEST_F(SearchTest, TranspositionTableKeepsMateScores) {
+    TranspositionTable tt(1);
+    TTEntry entry;
+    for (int score : {eval::MATE_SCORE, eval::MATE_SCORE - 3, -(eval::MATE_SCORE - 3)}) {
+        tt.store(42, 5, score, TT_EXACT, Move::none());
+        ASSERT_TRUE(tt.probe(42, entry));
+        EXPECT_EQ(entry.score, score);
+    }
+}

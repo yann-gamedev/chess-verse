@@ -5,8 +5,8 @@
  * @brief Piece-Square Tables (PST) for positional evaluation.
  *
  * These tables assign a bonus/penalty (in centipawns) to each piece
- * based on its position. Values are from White's perspective; for Black,
- * the table is mirrored (rank 1 ↔ rank 8).
+ * based on its position. Tables are laid out as seen by White, rank 8 first.
+ * White squares must therefore go through mirror(); Black squares index directly.
  *
  * Tables are inspired by PeSTO evaluation tables, a well-known set of
  * tuned values used in many chess engines.
@@ -35,7 +35,7 @@ constexpr int PIECE_VALUES[NUM_PIECE_TYPES] = {
 // ============================================================================
 // Middlegame Piece-Square Tables
 // ============================================================================
-// Indexed from White's perspective: PST[square], where A1=0, H8=63
+// Rank 8 first: use PST[mirror(sq)] for White and PST[sq] for Black
 
 namespace pst {
 

@@ -122,7 +122,8 @@ private:
      * @brief Quiescence search: continue searching captures at leaf nodes.
      *
      * Prevents the horizon effect by ensuring we don't evaluate positions
-     * in the middle of a capture sequence.
+     * in the middle of a capture sequence. When in check, all evasions are
+     * searched instead, so checkmates at the leaves are recognized.
      */
     int quiescence(GameState& state, int alpha, int beta, int ply);
 

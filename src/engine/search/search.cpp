@@ -288,32 +288,40 @@ int Search::quiescence(GameState& state, int alpha, int beta, int ply) {
     countNode();
     if (isStopped()) return 0;
 
-    // Stand-pat: evaluate the position as-is
-    int standPat = eval::evaluate(state);
+    // In check, standing pat is not an option: every evasion must be searched.
+    // This stays finite because only a capture can lead to the next check.
+    const bool inCheck = state.board().isInCheck(state.sideToMove());
+    int standPat = 0;
+    MoveList moves;
 
-    if (standPat >= beta) {
-        return beta;  // Position is already too good; prune
+    if (inCheck) {
+        movegen::generateLegalMoves(state.board(), moves);
+        if (moves.empty()) return -(eval::MATE_SCORE - ply);
+    } else {
+        // Stand-pat: evaluate the position as-is
+        standPat = eval::evaluate(state);
+
+        if (standPat >= beta) {
+            return beta;  // Position is already too good; prune
+        }
+
+        if (standPat > alpha) {
+            alpha = standPat;
+        }
+
+        movegen::generateCaptures(state.board(), moves);
     }
 
-    if (standPat > alpha) {
-        alpha = standPat;
-    }
+    orderer_.scoreMoves(moves, state.board(), Move::none(), ply);
 
-    // Generate only captures
-    MoveList captures;
-    movegen::generateCaptures(state.board(), captures);
-
-    // Score captures for ordering
-    orderer_.scoreMoves(captures, state.board(), Move::none(), ply);
-
-    for (int i = 0; i < captures.size(); ++i) {
-        captures.pickBest(i);
-        Move move = captures[i];
+    for (int i = 0; i < moves.size(); ++i) {
+        moves.pickBest(i);
+        Move move = moves[i];
 
         // Delta pruning: if the captured piece + a margin can't beat alpha,
         // skip this capture (it can't improve our position enough)
         // Skip this for promotions which can gain significant material
-        if (!move.isPromotion()) {
+        if (!inCheck && !move.isPromotion()) {
             PieceType victim;
             if (move.isEnPassant()) {
                 victim = PAWN;

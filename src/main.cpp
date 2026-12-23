@@ -40,6 +40,7 @@
 #include <sstream>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 using namespace chess;
@@ -277,6 +278,9 @@ static void playInteractive(GameState& state, Search& engine) {
     state.setStartPosition();
     state.board().print();
 
+    // Moves played so far, so that "undo" can take them back
+    std::vector<std::pair<Move, UndoInfo>> played;
+
     while (true) {
         Color side = state.sideToMove();
         std::cout << "\n" << (side == WHITE ? "White" : "Black") << " to move: ";
@@ -286,6 +290,20 @@ static void playInteractive(GameState& state, Search& engine) {
         if (input.empty()) continue;
 
         if (input == "display" || input == "d") {
+            state.board().print();
+            continue;
+        }
+
+        if (input == "undo") {
+            if (played.empty()) {
+                std::cout << "Nothing to undo.\n";
+                continue;
+            }
+            // Take back the engine's reply and the player's move
+            for (int i = 0; i < 2; ++i) {
+                state.unmakeMove(played.back().first, played.back().second);
+                played.pop_back();
+            }
             state.board().print();
             continue;
         }
@@ -304,7 +322,7 @@ static void playInteractive(GameState& state, Search& engine) {
             continue;
         }
 
-        state.makeMove(move);
+        played.emplace_back(move, state.makeMove(move));
         state.board().print();
 
         // Check for game over
@@ -336,7 +354,7 @@ static void playInteractive(GameState& state, Search& engine) {
         std::cout << "Engine plays: " << notation::moveToUCI(result.bestMove)
                   << " (score: " << scoreToUCI(result.score) << ", depth: " << result.depth << ")\n\n";
 
-        state.makeMove(result.bestMove);
+        played.emplace_back(result.bestMove, state.makeMove(result.bestMove));
         state.board().print();
 
         // Check game over after engine move

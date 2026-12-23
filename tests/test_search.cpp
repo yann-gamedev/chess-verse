@@ -218,3 +218,25 @@ TEST_F(SearchTest, TimeAllocation) {
     EXPECT_EQ(allocateTime(200, 5000, 0), 150);
     for (int64_t left : {30, 0, -100}) EXPECT_EQ(allocateTime(left, 0, 0), 1);
 }
+
+// ============================================================================
+// Quiescence Tests
+// ============================================================================
+
+TEST_F(SearchTest, QuiescenceRecognizesCheckmate) {
+    // Rd8# leaves Black in check with no evasion right at the search horizon
+    state.setFromFEN("6k1/5ppp/8/8/8/8/8/3RK3 w - - 0 1");
+    SearchLimits limits;
+    limits.maxDepth = 1;
+    SearchResult result = engine.findBestMove(state, limits);
+    EXPECT_EQ(notation::moveToUCI(result.bestMove), "d1d8");
+    EXPECT_EQ(result.score, eval::MATE_SCORE - 1);
+}
+
+TEST_F(SearchTest, QuiescenceDoesNotMistakeCheckForMate) {
+    // Same check, but the king has luft on h7
+    state.setFromFEN("6k1/5pp1/7p/8/8/8/8/3RK3 w - - 0 1");
+    SearchLimits limits;
+    limits.maxDepth = 1;
+    EXPECT_LT(engine.findBestMove(state, limits).score, eval::MATE_THRESHOLD);
+}

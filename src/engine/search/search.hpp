@@ -21,6 +21,7 @@
 #include "../transposition/tt.hpp"
 #include "../ordering/moveorder.hpp"
 #include <atomic>
+#include <string>
 
 namespace chess {
 
@@ -43,6 +44,12 @@ struct SearchLimits {
     int64_t moveTimeMs = 0;   // Time limit per move (0 = unlimited)
     bool infinite = false;     // Search until stopped
 };
+
+/**
+ * @brief Format a score for UCI: "cp N", or "mate N" with N in full moves
+ * (negative if the side to move is being mated).
+ */
+std::string scoreToUCI(int score);
 
 class Search {
 public:

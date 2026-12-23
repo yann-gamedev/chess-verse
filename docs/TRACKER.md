@@ -4,11 +4,11 @@ Audit terakhir: 2026-12-23 · Kode terakhir diubah: 2026-02-27 · Versi: 0.1.0
 
 ## Status
 
-**Fase 1 selesai, Fase 2 berjalan.** Engine bermain dengan langkah yang benar, menolak FEN rusak, dan merespons `stop`. Uji satu game penuh di GUI UCI belum dilakukan.
+**Fase 1 selesai, Fase 2 berjalan.** Engine bermain dengan langkah yang benar, menolak FEN rusak, dan merespons `stop`. Game penuh lewat UCI dengan jam berjalan sudah diuji antar dua proses engine; uji di GUI catur belum dilakukan.
 
 | Pemeriksaan | Saat audit | Sekarang |
 |---|---|---|
-| Unit test (GCC, Release dan Debug) | 55 dari 67 lulus | 80 dari 80 lulus |
+| Unit test (GCC, Release dan Debug) | 55 dari 67 lulus | 82 dari 82 lulus |
 | Perft 5 posisi awal (benar: 4.865.609) | 4.364.457 | 4.865.609 |
 | Perft 4 Kiwipete (benar: 4.085.603) | 2.505.638 | 4.085.603 |
 | `go infinite` dari posisi awal | Crash | Berjalan sampai `stop` |
@@ -47,10 +47,10 @@ Nomor baris di tabel mengacu pada commit awal.
 | [x] | T06 | FEN tidak valid membuat program crash: tanpa raja (assert/segfault), angka bukan digit (`stoi` melempar exception) | `src/core/board/board.cpp:67` | 3 | 5 | 2 | 32 |
 | [x] | T07 | `stop`, `isready`, dan `quit` tidak dibaca selama search, karena search berjalan di thread yang sama | `src/main.cpp:198`, `search.hpp:81` | 5 | 4 | 3 | 27 |
 | [x] | T08 | Array PV berukuran 64, tetapi ply bisa mencapai 64 (dari pembacaan kode, belum tereproduksi) | `src/engine/search/search.cpp:141`, `search.hpp:87` | 2 | 4 | 1 | 30 |
-| [ ] | T09 | `winc`, `binc`, dan `movestogo` diabaikan; `go depth 64` diam-diam menjadi depth 6 | `src/main.cpp:179` | 3 | 2 | 2 | 20 |
-| [ ] | T10 | Skor mate dikirim sebagai `score cp 31997`, bukan `score mate N` | `src/engine/search/search.cpp:115` | 3 | 2 | 1 | 25 |
+| [x] | T09 | `winc`, `binc`, dan `movestogo` diabaikan; `go depth 64` diam-diam menjadi depth 6 | `src/main.cpp:179` | 3 | 2 | 2 | 20 |
+| [x] | T10 | Skor mate dikirim sebagai `score cp 31997`, bukan `score mate N` | `src/engine/search/search.cpp:115` | 3 | 2 | 1 | 25 |
 | [~] | T11 | `quiescence` tidak memeriksa batas waktu dan tidak menangani posisi skak | `src/engine/search/search.cpp:254` | 3 | 3 | 2 | 24 |
-| [ ] | T19 | `setoption name Hash` tidak memeriksa nilai; `-1` membuat program crash | `src/main.cpp` | 2 | 3 | 1 | 25 |
+| [x] | T19 | `setoption name Hash` tidak memeriksa nilai; `-1` membuat program crash | `src/main.cpp` | 2 | 3 | 1 | 25 |
 | [ ] | T12 | Perintah `undo` diiklankan di mode `play`, tetapi tidak ada | `src/main.cpp:210` | 2 | 1 | 1 | 15 |
 
 Yang dikerjakan:
@@ -58,6 +58,9 @@ Yang dikerjakan:
 - **T06**: FEN diperiksa penuh sebelum dipakai, dan posisi lama tetap utuh jika FEN ditolak. `GameState` juga menolak posisi yang tidak bisa dimainkan (raja tidak lengkap, pion di baris ujung, materi mustahil, lawan sedang skak). Hak rokade dan petak en passant yang tidak cocok dengan posisi dibuang.
 - **T07**: search berjalan di thread terpisah. `stop`, `isready`, dan `quit` langsung direspons, dan `go infinite` menahan `bestmove` sampai `stop`. `quit` atau akhir input menghentikan search yang sedang berjalan.
 - **T08**: array PV diperbesar satu dan depth dibatasi 64.
+- **T09**: waktu per langkah dihitung di `timeman.hpp` dari sisa waktu, increment, dan `movestogo`. `go depth 64` kini benar-benar mencari sampai 64.
+- **T10**: skor mate dikirim sebagai `score mate N`, negatif jika pihak yang melangkah akan kena mate.
+- **T19**: nilai `Hash` dibatasi 1-1024 MB; nilai yang bukan angka diabaikan.
 - **T11**: `quiescence` sudah memeriksa batas waktu; penanganan posisi skak belum.
 
 ### Fase 3: Rawat dan kembangkan
@@ -86,3 +89,4 @@ Fitur di "Future Improvements" pada README (null move, LMR, opening book, NNUE) 
 | 2026-12-23 | Audit awal. |
 | 2026-12-23 | Git dibuat; T01-T05 diperbaiki, 5 tes baru ditambahkan. |
 | 2026-12-23 | T06-T08 diperbaiki, T11 sebagian; 8 tes baru ditambahkan. |
+| 2026-12-23 | T09, T10, T19 diperbaiki; 2 tes baru ditambahkan. |

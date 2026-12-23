@@ -15,6 +15,7 @@
 #include "core/game/zobrist.hpp"
 #include "core/game/gamestate.hpp"
 #include "engine/search/search.hpp"
+#include "engine/search/timeman.hpp"
 #include "engine/evaluation/evaluation.hpp"
 #include "utils/notation.hpp"
 #include <chrono>
@@ -191,4 +192,29 @@ TEST_F(SearchTest, DepthBeyondMaximumIsClamped) {
     SearchLimits limits;
     limits.maxDepth = 1000;
     EXPECT_EQ(engine.findBestMove(state, limits).depth, Search::MAX_DEPTH);
+}
+
+// ============================================================================
+// Score Format and Time Management Tests
+// ============================================================================
+
+TEST_F(SearchTest, ScoreFormat) {
+    EXPECT_EQ(scoreToUCI(0), "cp 0");
+    EXPECT_EQ(scoreToUCI(-35), "cp -35");
+    EXPECT_EQ(scoreToUCI(eval::MATE_SCORE - 1), "mate 1");
+    EXPECT_EQ(scoreToUCI(eval::MATE_SCORE - 3), "mate 2");
+    EXPECT_EQ(scoreToUCI(-(eval::MATE_SCORE - 2)), "mate -1");
+    EXPECT_EQ(scoreToUCI(-(eval::MATE_SCORE - 4)), "mate -2");
+}
+
+TEST_F(SearchTest, TimeAllocation) {
+    // Even share of the clock, plus increment, or per remaining move
+    EXPECT_EQ(allocateTime(60000, 0, 0), 1500);
+    EXPECT_EQ(allocateTime(60000, 1000, 0), 2250);
+    EXPECT_EQ(allocateTime(60000, 0, 10), 6000);
+
+    // Never plans to use the whole clock, never returns 0 ("unlimited")
+    EXPECT_EQ(allocateTime(1000, 0, 1), 950);
+    EXPECT_EQ(allocateTime(200, 5000, 0), 150);
+    for (int64_t left : {30, 0, -100}) EXPECT_EQ(allocateTime(left, 0, 0), 1);
 }

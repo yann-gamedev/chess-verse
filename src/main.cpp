@@ -28,11 +28,13 @@
 #include "core/game/gamestate.hpp"
 #include "core/move/movegen.hpp"
 #include "engine/search/search.hpp"
+#include "engine/search/timeman.hpp"
 #include "engine/evaluation/evaluation.hpp"
 #include "utils/notation.hpp"
 #include "utils/output.hpp"
 #include "utils/timer.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <iostream>
 #include <sstream>
@@ -41,6 +43,10 @@
 #include <vector>
 
 using namespace chess;
+
+// Range advertised for the UCI "Hash" option
+static constexpr int MIN_HASH_MB = 1;
+static constexpr int MAX_HASH_MB = 1024;
 
 // ============================================================================
 // Initialization
@@ -205,40 +211,56 @@ private:
  *   go depth N
  *   go movetime N
  *   go infinite
- *   go wtime N btime N [winc N] [binc N]
+ *   go wtime N btime N [winc N] [binc N] [movestogo N]
  */
 static void handleGo(const GameState& state, SearchThread& search, std::istringstream& ss) {
     SearchLimits limits;
-    std::string token;
+    int depth = 0, movesToGo = 0;
+    int64_t moveTime = 0, remaining = 0, increment = 0;
+    bool hasDepth = false, hasMoveTime = false, hasClock = false;
+    const bool white = state.sideToMove() == WHITE;
 
+    std::string token;
     while (ss >> token) {
-        if (token == "depth") {
-            ss >> limits.maxDepth;
-        } else if (token == "movetime") {
-            ss >> limits.moveTimeMs;
-        } else if (token == "infinite") {
-            limits.infinite = true;
-            limits.maxDepth = Search::MAX_DEPTH;
-        } else if (token == "wtime") {
-            int wtime; ss >> wtime;
-            if (state.sideToMove() == WHITE) {
-                // Use ~2.5% of remaining time per move (simple time management)
-                limits.moveTimeMs = wtime / 40;
-            }
-        } else if (token == "btime") {
-            int btime; ss >> btime;
-            if (state.sideToMove() == BLACK) {
-                limits.moveTimeMs = btime / 40;
-            }
-        }
+        if (token == "depth") hasDepth = static_cast<bool>(ss >> depth);
+        else if (token == "movetime") hasMoveTime = static_cast<bool>(ss >> moveTime);
+        else if (token == "infinite") limits.infinite = true;
+        else if (token == (white ? "wtime" : "btime")) hasClock = static_cast<bool>(ss >> remaining);
+        else if (token == (white ? "winc" : "binc")) ss >> increment;
+        else if (token == "movestogo") ss >> movesToGo;
     }
 
-    // Default: search to depth 6 if no limits given
-    if (limits.moveTimeMs == 0 && !limits.infinite && limits.maxDepth == 64) {
-        limits.maxDepth = 6;
+    if (hasDepth) limits.maxDepth = std::max(1, depth);
+
+    // "infinite" overrides the clock; an explicit move time overrides it too
+    if (!limits.infinite) {
+        if (hasMoveTime) limits.moveTimeMs = std::max<int64_t>(1, moveTime);
+        else if (hasClock) limits.moveTimeMs = allocateTime(remaining, increment, movesToGo);
+        else if (!hasDepth) limits.maxDepth = 6;  // Default when no limit is given
     }
 
     search.start(state, limits);
+}
+
+/**
+ * @brief Handle the "setoption" UCI command.
+ *
+ * Format:
+ *   setoption name Hash value N
+ */
+static void handleSetOption(SearchThread& search, Search& engine, std::istringstream& ss) {
+    std::string nameKeyword, name, valueKeyword;
+    int64_t sizeMB = 0;
+    ss >> nameKeyword >> name >> valueKeyword;
+    if (name != "Hash") return;
+
+    if (!(ss >> sizeMB)) {
+        std::cerr << "Invalid Hash value" << std::endl;
+        return;
+    }
+    search.stop();
+    engine.setHashSize(static_cast<size_t>(
+        std::clamp<int64_t>(sizeMB, MIN_HASH_MB, MAX_HASH_MB)));
 }
 
 // ============================================================================
@@ -312,7 +334,7 @@ static void playInteractive(GameState& state, Search& engine) {
         }
 
         std::cout << "Engine plays: " << notation::moveToUCI(result.bestMove)
-                  << " (score: " << result.score << " cp, depth: " << result.depth << ")\n\n";
+                  << " (score: " << scoreToUCI(result.score) << ", depth: " << result.depth << ")\n\n";
 
         state.makeMove(result.bestMove);
         state.board().print();
@@ -358,7 +380,8 @@ int main() {
         if (cmd == "uci") {
             std::cout << "id name Chess-Verse 0.1.0" << std::endl;
             std::cout << "id author Chess-Verse Contributors" << std::endl;
-            std::cout << "option name Hash type spin default 64 min 1 max 1024" << std::endl;
+            std::cout << "option name Hash type spin default 64 min " << MIN_HASH_MB
+                      << " max " << MAX_HASH_MB << std::endl;
             std::cout << "uciok" << std::endl;
         }
         else if (cmd == "isready") {
@@ -379,16 +402,7 @@ int main() {
             search.stop();
         }
         else if (cmd == "setoption") {
-            std::string token;
-            ss >> token; // "name"
-            ss >> token; // option name
-            if (token == "Hash") {
-                ss >> token; // "value"
-                int sizeMB;
-                ss >> sizeMB;
-                search.stop();
-                engine.setHashSize(static_cast<size_t>(sizeMB));
-            }
+            handleSetOption(search, engine, ss);
         }
         else if (cmd == "quit") {
             break;

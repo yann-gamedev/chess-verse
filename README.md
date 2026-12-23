@@ -198,7 +198,7 @@ White to move: e2e4
 > [board display]
 
 Engine thinking...
-> Engine plays: e7e5 (score: -20 cp, depth: 6)
+> Engine plays: e7e5 (score: cp -20, depth: 6)
 ```
 
 ### CLI Commands
@@ -242,7 +242,7 @@ play
 White to move: e2e4
 
 Engine thinking...
-Engine plays: e7e5 (score: -20 cp, depth: 6)
+Engine plays: e7e5 (score: cp -20, depth: 6)
 ```
 
 ## 🔮 Future Improvements

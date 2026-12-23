@@ -43,6 +43,14 @@ static int scoreFromTT(int score, int ply) {
     return score;
 }
 
+std::string scoreToUCI(int score) {
+    if (std::abs(score) <= eval::MATE_THRESHOLD) return "cp " + std::to_string(score);
+
+    int plies = eval::MATE_SCORE - std::abs(score);
+    int moves = (plies + 1) / 2;
+    return "mate " + std::to_string(score > 0 ? moves : -moves);
+}
+
 Search::Search()
     : tt_(64), stopRequested_(false), timeUp_(false), nodes_(0), startTime_(0), timeLimitMs_(0) {
     clear();
@@ -139,7 +147,7 @@ SearchResult Search::findBestMove(GameState& state, const SearchLimits& limits) 
 
         std::ostringstream info;
         info << "info depth " << depth
-             << " score cp " << score
+             << " score " << scoreToUCI(score)
              << " nodes " << nodes_
              << " time " << elapsed
              << " nps " << nps

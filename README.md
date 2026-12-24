@@ -1,7 +1,7 @@
 # ♔ Chess-Verse
 
 <p align="center">
-  <strong>A UCI chess engine written in modern C++17</strong>
+  <strong>A UCI chess engine in modern C++17, with a desktop app to play against it</strong>
 </p>
 
 <p align="center">
@@ -9,6 +9,15 @@
   <img src="https://img.shields.io/badge/language-C%2B%2B17-orange" alt="C++17">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="License">
   <img src="https://img.shields.io/badge/build-CMake-red" alt="CMake">
+  <a href="https://github.com/yann-gamedev/chess-verse/actions/workflows/ci.yml"><img src="https://github.com/yann-gamedev/chess-verse/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/yann-gamedev/chess-verse/releases/latest"><strong>Download for Windows</strong></a>
+</p>
+
+<p align="center">
+  <img src="docs/images/gui.png" width="800" alt="The Chess-Verse app during a game: an orange arrow on the board shows the suggested move, next to the clocks, the move list and the button Pass the Controller to AI">
 </p>
 
 ---
@@ -33,6 +42,7 @@ This project demonstrates expertise in:
 - **Move Ordering** — Hash move, MVV-LVA captures, killer moves, history heuristic
 - **Tapered Evaluation** — Interpolates between middlegame and endgame piece-square tables
 - **Positional Evaluation** — Pawn structure, king safety, bishop pair bonus
+- **Desktop App** — Play with move hints, and hand your side over to the engine at any time
 - **UCI Protocol Support** — Compatible with Arena, CuteChess, and other chess GUIs
 - **Interactive CLI** — Play against the engine from the command line
 - **Perft Testing** — Built-in move generation validation
@@ -175,8 +185,16 @@ Python 3 is optional; with it, `ctest` also runs end-to-end UCI tests (`tests/uc
 
 ### Desktop App
 
-`gui/` contains a desktop app with move hints and "Pass the Controller to AI".
-See [gui/README.md](gui/README.md).
+Download the installer from the [latest release](https://github.com/yann-gamedev/chess-verse/releases/latest).
+The engine is included and the app works offline. The installer is not signed
+yet, so Windows may show a warning. The interface is in Indonesian.
+
+- Play White or Black at three levels, with or without a clock
+- See the suggested move as an arrow, with its score
+- **Pass the Controller to AI** lets the engine play your side; take back control at any time
+- Undo moves and save the game as PGN
+
+To build the app yourself, see [gui/README.md](gui/README.md).
 
 ### UCI Mode (for Chess GUIs)
 Connect the engine to any UCI-compatible chess GUI (Arena, CuteChess, etc.):

@@ -11,6 +11,7 @@
 
 #include "move.hpp"
 #include <cassert>
+#include <utility>
 
 namespace chess {
 

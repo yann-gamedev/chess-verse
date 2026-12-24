@@ -62,6 +62,11 @@ Position → Iterative Deepening Loop
             (captures only)
 ```
 
+### Threads
+The main thread only reads commands. `go` runs the search in one background
+thread on a copy of the position (`SearchThread` in `main.cpp`), so `stop`,
+`isready` and `quit` are answered while the engine is thinking.
+
 ## Key Design Decisions
 
 ### Why Bitboards?

@@ -128,7 +128,7 @@ UndoInfo GameState::makeMove(Move move) {
     undo.hash = hash_;
 
     Color us = board_.sideToMove();
-    Color them = ~us;
+    [[maybe_unused]] Color them = ~us;  // Only used by assertions
     Square from = move.from();
     Square to = move.to();
     Piece movingPiece = board_.pieceAt(from);

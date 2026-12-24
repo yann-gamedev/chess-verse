@@ -66,7 +66,6 @@ static bool isLegal(Board board, Move move) {
     }
     // Handle promotion: remove pawn, place promoted piece
     else if (move.isPromotion()) {
-        Piece pawn = board.pieceAt(from);
         board.removePiece(from);
         board.setPiece(to, makePiece(us, move.promotionType()));
     }
@@ -116,9 +115,7 @@ static void generatePawnMoves(const Board& board, MoveList& moves, bool captures
     // Direction of pawn advancement
     Direction forward = (us == WHITE) ? NORTH : SOUTH;
     Rank promoRank = (us == WHITE) ? RANK_8 : RANK_1;
-    Rank startRank = (us == WHITE) ? RANK_2 : RANK_7;
     Bitboard promoRankBB = rankBB(promoRank);
-    Bitboard startRankBB = rankBB(startRank);
 
     // --- Single pushes ---
     if (!capturesOnly) {

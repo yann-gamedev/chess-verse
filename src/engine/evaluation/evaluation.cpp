@@ -8,7 +8,7 @@
  * 3. Game phase interpolation (middlegame ↔ endgame)
  * 4. Pawn structure (doubled, isolated, passed pawns)
  * 5. King safety (pawn shield)
- * 6. Mobility bonus
+ * 6. Bishop pair bonus
  *
  * The evaluation uses a "tapered" approach (PeSTO-style): compute both
  * middlegame and endgame scores, then interpolate based on the game phase
@@ -179,7 +179,6 @@ static int evaluateKingSafety(const Board& board, Color color) {
 int evaluate(const GameState& state) {
     const Board& board = state.board();
     Color us = board.sideToMove();
-    Color them = ~us;
 
     // Phase for tapered evaluation
     int phase = calculatePhase(board);

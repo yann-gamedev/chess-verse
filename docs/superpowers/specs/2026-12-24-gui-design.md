@@ -1,6 +1,6 @@
 # Desain: GUI Chess-Verse
 
-Tanggal: 2026-12-24 · Status: menunggu persetujuan
+Tanggal: 2026-12-24 · Status: disetujui
 
 ## Tujuan
 

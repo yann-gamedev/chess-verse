@@ -85,6 +85,7 @@ chess-verse/
 │
 ├── tests/                       # Google Test unit tests & UCI end-to-end tests
 ├── .github/workflows/           # CI: build and test on Linux and Windows
+├── gui/                         # Desktop app (Tauri + React)
 ├── docs/                        # Documentation
 ├── CMakeLists.txt               # Build configuration
 ├── .gitignore
@@ -171,6 +172,11 @@ ctest -C Debug --output-on-failure
 Python 3 is optional; with it, `ctest` also runs end-to-end UCI tests (`tests/uci_test.py`).
 
 ## 🎮 Usage
+
+### Desktop App
+
+`gui/` contains a desktop app with move hints and "Pass the Controller to AI".
+See [gui/README.md](gui/README.md).
 
 ### UCI Mode (for Chess GUIs)
 Connect the engine to any UCI-compatible chess GUI (Arena, CuteChess, etc.):

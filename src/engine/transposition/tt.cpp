@@ -74,7 +74,7 @@ Move TranspositionTable::getBestMove(uint64_t key) const {
 int TranspositionTable::hashfull() const {
     // Sample the first 1000 entries to estimate utilization
     int used = 0;
-    int samples = std::min(static_cast<size_t>(1000), numEntries_);
+    int samples = static_cast<int>(std::min<size_t>(1000, numEntries_));
 
     for (int i = 0; i < samples; ++i) {
         if (table_[i].flag != TT_NONE && table_[i].age == age_) {

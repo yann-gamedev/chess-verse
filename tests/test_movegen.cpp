@@ -75,6 +75,11 @@ TEST_F(MoveGenTest, StartPositionDepth4) {
     EXPECT_EQ(perft(4), 197281ULL);
 }
 
+TEST_F(MoveGenTest, StartPositionDepth5) {
+    state.setStartPosition();
+    EXPECT_EQ(perft(5), 4865609ULL);
+}
+
 // ============================================================================
 // Kiwipete Position (a tricky position with many edge cases)
 // https://www.chessprogramming.org/Perft_Results#Position_2
@@ -93,6 +98,11 @@ TEST_F(MoveGenTest, KiwipeteDepth2) {
 TEST_F(MoveGenTest, KiwipeteDepth3) {
     state.setFromFEN("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1");
     EXPECT_EQ(perft(3), 97862ULL);
+}
+
+TEST_F(MoveGenTest, KiwipeteDepth4) {
+    state.setFromFEN("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1");
+    EXPECT_EQ(perft(4), 4085603ULL);
 }
 
 // ============================================================================
@@ -199,15 +209,10 @@ TEST_F(MoveGenTest, CheckmateDetection) {
 }
 
 TEST_F(MoveGenTest, StalemateDetection) {
-    // Black king stalemated
-    state.setFromFEN("k7/8/1K6/8/8/8/8/1Q6 b - - 0 1");
-    // Check if stalemate: king not in check but no legal moves
-    bool inCheck = state.board().isInCheck(BLACK);
-    int legalMoves = movegen::countLegalMoves(state.board());
-
-    if (!inCheck && legalMoves == 0) {
-        EXPECT_TRUE(movegen::isStalemate(state.board()));
-    }
+    // Black king on a8: every flight square is covered, but it is not in check
+    state.setFromFEN("k7/2Q5/1K6/8/8/8/8/8 b - - 0 1");
+    EXPECT_TRUE(movegen::isStalemate(state.board()));
+    EXPECT_FALSE(movegen::isCheckmate(state.board()));
 }
 
 TEST_F(MoveGenTest, NotCheckmate) {

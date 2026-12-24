@@ -21,6 +21,7 @@
 #include "../transposition/tt.hpp"
 #include "../ordering/moveorder.hpp"
 #include <atomic>
+#include <cstdint>
 #include <string>
 
 namespace chess {
@@ -32,7 +33,7 @@ struct SearchResult {
     Move bestMove;
     int score;
     int depth;
-    int nodes;          // Total nodes searched
+    uint64_t nodes;     // Total nodes searched
     int64_t timeMs;     // Time spent in milliseconds
 };
 
@@ -97,7 +98,7 @@ private:
     // Search state
     std::atomic<bool> stopRequested_;  // Set by stop(), possibly from another thread
     bool timeUp_;                      // Set by checkTime(), reset for every search
-    int nodes_;
+    uint64_t nodes_;
     int64_t startTime_;
     int64_t timeLimitMs_;
 

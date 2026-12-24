@@ -31,3 +31,14 @@ target_link_libraries(chess_verse_tests PRIVATE chess_verse_lib GTest::gtest_mai
 
 include(GoogleTest)
 gtest_discover_tests(chess_verse_tests)
+
+# End-to-end UCI tests against the real executable
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_FOUND)
+    add_test(NAME uci_test
+             COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/uci_test.py
+                     $<TARGET_FILE:chess-verse>)
+    set_tests_properties(uci_test PROPERTIES TIMEOUT 120)
+else()
+    message(STATUS "Python 3 not found: skipping the UCI tests")
+endif()

@@ -111,7 +111,7 @@ TEST_F(SearchTest, DoesNotCrashOnStartPosition) {
     SearchResult result = engine.findBestMove(state, limits);
     EXPECT_FALSE(result.bestMove.isNull());
     EXPECT_GT(result.depth, 0);
-    EXPECT_GT(result.nodes, 0);
+    EXPECT_GT(result.nodes, 0u);
 }
 
 TEST_F(SearchTest, TimeLimitRespected) {
@@ -192,6 +192,27 @@ TEST_F(SearchTest, DepthBeyondMaximumIsClamped) {
     SearchLimits limits;
     limits.maxDepth = 1000;
     EXPECT_EQ(engine.findBestMove(state, limits).depth, Search::MAX_DEPTH);
+}
+
+TEST_F(SearchTest, TranspositionTableReplacement) {
+    TranspositionTable tt(1);
+    TTEntry entry;
+    EXPECT_FALSE(tt.probe(7, entry));
+
+    // Keys that share a slot: 1 MB holds 2^16 entries of 16 bytes
+    const uint64_t a = 7, b = 7 + (1024 * 1024 / sizeof(TTEntry));
+    tt.store(a, 5, 10, TT_EXACT, Move(E2, E4));
+    EXPECT_FALSE(tt.probe(b, entry));  // same slot, different position
+
+    tt.store(b, 3, 20, TT_EXACT, Move(D2, D4));  // shallower: kept out
+    ASSERT_TRUE(tt.probe(a, entry));
+    EXPECT_EQ(entry.score, 10);
+    EXPECT_EQ(tt.getBestMove(a), Move(E2, E4));
+
+    tt.newSearch();
+    tt.store(b, 3, 20, TT_EXACT, Move(D2, D4));  // older generation: replaced
+    EXPECT_TRUE(tt.probe(b, entry));
+    EXPECT_FALSE(tt.probe(a, entry));
 }
 
 // ============================================================================

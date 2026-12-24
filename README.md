@@ -1,7 +1,7 @@
 # ♔ Chess-Verse
 
 <p align="center">
-  <strong>A production-quality chess engine written in modern C++17</strong>
+  <strong>A UCI chess engine written in modern C++17</strong>
 </p>
 
 <p align="center">
@@ -15,7 +15,7 @@
 
 ## 📖 Description
 
-**Chess-Verse** is a chess engine built from scratch in C++17, designed for clarity, correctness, and competitive strength. It features bitboard-based board representation, magic bitboard move generation, and an alpha-beta search engine with iterative deepening and quiescence search.
+**Chess-Verse** is a chess engine built from scratch in C++17, designed for clarity and correctness. It features bitboard-based board representation, magic bitboard move generation, and an alpha-beta search engine with iterative deepening and quiescence search.
 
 This project demonstrates expertise in:
 - Low-level bitwise programming and memory-efficient data structures
@@ -67,7 +67,8 @@ chess-verse/
 │   │   │   └── evaluation.hpp/cpp # Tapered eval function
 │   │   │
 │   │   ├── search/              # Game tree search
-│   │   │   └── search.hpp/cpp   # Alpha-beta + iterative deepening
+│   │   │   ├── search.hpp/cpp   # Alpha-beta + iterative deepening
+│   │   │   └── timeman.hpp      # Time per move from the game clock
 │   │   │
 │   │   ├── ordering/            # Move ordering heuristics
 │   │   │   └── moveorder.hpp/cpp # MVV-LVA, killers, history
@@ -77,11 +78,13 @@ chess-verse/
 │   │
 │   ├── utils/                   # Utilities
 │   │   ├── notation.hpp/cpp     # Algebraic notation parsing
+│   │   ├── output.hpp           # Thread-safe line output
 │   │   └── timer.hpp            # RAII timer
 │   │
 │   └── main.cpp                 # Entry point (UCI + CLI)
 │
-├── tests/                       # Google Test unit tests
+├── tests/                       # Google Test unit tests & UCI end-to-end tests
+├── .github/workflows/           # CI: build and test on Linux and Windows
 ├── docs/                        # Documentation
 ├── CMakeLists.txt               # Build configuration
 ├── .gitignore
@@ -140,7 +143,7 @@ Good move ordering is critical for pruning efficiency:
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/chess-verse.git
+git clone https://github.com/yann-gamedev/chess-verse.git
 cd chess-verse
 
 # Create build directory
@@ -162,8 +165,10 @@ chess-verse.exe        # Windows
 ```bash
 cd build
 cmake --build . --config Debug
-ctest --output-on-failure
+ctest -C Debug --output-on-failure
 ```
+
+Python 3 is optional; with it, `ctest` also runs end-to-end UCI tests (`tests/uci_test.py`).
 
 ## 🎮 Usage
 
@@ -206,7 +211,7 @@ Engine thinking...
 | Command | Description |
 |---------|-------------|
 | `uci` | Start UCI protocol mode |
-| `play` | Interactive play mode |
+| `play` | Interactive play mode (`undo`, `display`, `quit` inside) |
 | `d` / `display` | Print current board state |
 | `moves` | List all legal moves |
 | `perft N` | Run perft test at depth N |
@@ -247,7 +252,7 @@ Engine plays: e7e5 (score: cp -20, depth: 6)
 
 ## 🔮 Future Improvements
 
-- [ ] **Null Move Pruning** — Skip moves to detect zugzwang
+- [ ] **Null Move Pruning** — Prune positions where even passing the turn stays above beta
 - [ ] **Late Move Reductions (LMR)** — Search later moves at reduced depth
 - [ ] **Aspiration Windows** — Narrow alpha-beta window for faster search
 - [ ] **Pondering** — Think on opponent's time

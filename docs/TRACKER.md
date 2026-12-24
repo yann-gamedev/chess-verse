@@ -4,7 +4,7 @@ Audit terakhir: 2026-12-23 · Kode terakhir diubah: 2026-02-27 · Versi: 0.1.0
 
 ## Status
 
-**Semua pekerjaan selesai, kecuali CI yang belum pernah berjalan di GitHub (T13).** Engine bermain dengan langkah yang benar, menolak FEN rusak, dan merespons `stop`. Game penuh lewat UCI dengan jam berjalan sudah diuji antar dua proses engine; uji di GUI catur belum dilakukan.
+**Semua pekerjaan T00-T19 selesai.** Engine bermain dengan langkah yang benar, menolak FEN rusak, dan merespons `stop`. Game penuh lewat UCI dengan jam berjalan sudah diuji antar dua proses engine; uji di GUI catur belum dilakukan.
 
 | Pemeriksaan | Saat audit | Sekarang |
 |---|---|---|
@@ -13,7 +13,7 @@ Audit terakhir: 2026-12-23 · Kode terakhir diubah: 2026-02-27 · Versi: 0.1.0
 | Perft 4 Kiwipete (benar: 4.085.603) | 2.505.638 | 4.085.603 |
 | `go infinite` dari posisi awal | Crash | Berjalan sampai `stop` |
 | Version control | Tidak ada | Git, repo private di GitHub |
-| CI | Tidak ada | Workflow siap, belum pernah dijalankan |
+| CI | Tidak ada | Lulus di Linux dan Windows |
 
 ## Daftar pekerjaan
 
@@ -68,7 +68,7 @@ Yang dikerjakan:
 
 | Status | ID | Masalah | Lokasi | D | R | U | Prioritas |
 |---|---|---|---|---|---|---|---|
-| [~] | T13 | Tidak ada CI; 12 tes gagal tidak pernah ketahuan | root | 3 | 4 | 2 | 28 |
+| [x] | T13 | Tidak ada CI; 12 tes gagal tidak pernah ketahuan | root | 3 | 4 | 2 | 28 |
 | [x] | T14 | Celah tes: `StalemateDetection` tidak menguji apa pun (b8 masih legal); UCI belum punya tes otomatis di repo; TT baru diuji untuk skor mate (tes ray-cast sudah ada) | `tests/` | 3 | 4 | 2 | 28 |
 | [x] | T15 | README tidak akurat: "production-quality", URL `yourusername`; komentar evaluasi menyebut mobility yang tidak ada | `README.md`, `evaluation.cpp:11` | 2 | 2 | 1 | 20 |
 | [x] | T16 | Build type default kosong, jadi tanpa optimasi jika flag lupa diisi | `CMakeLists.txt` | 2 | 2 | 1 | 20 |
@@ -77,7 +77,7 @@ Yang dikerjakan:
 
 Yang dikerjakan:
 
-- **T13**: `.github/workflows/ci.yml` menjalankan build dan tes di Linux dan Windows, Release dan Debug. Tandai selesai setelah lulus di GitHub; build Linux belum pernah dicoba.
+- **T13**: `.github/workflows/ci.yml` menjalankan build dan tes di Linux dan Windows, Release dan Debug. Lulus di keempat kombinasi pada 2026-12-24.
 - **T14**: `StalemateDetection` memakai posisi pat yang benar; ditambah perft 5 dan Kiwipete 4, tes penggantian entry TT, dan 11 skenario UCI di `tests/uci_test.py` (dijalankan CTest jika ada Python 3).
 - **T15**: klaim README dan komentar evaluasi disesuaikan. URL repo di README sudah diisi.
 - **T16**: build type default menjadi Release.
@@ -101,3 +101,4 @@ Fitur di "Future Improvements" pada README (null move, LMR, opening book, NNUE) 
 | 2026-12-23 | T09, T10, T19 diperbaiki; 2 tes baru ditambahkan. |
 | 2026-12-23 | T11 dan T12 selesai; 2 tes baru ditambahkan. |
 | 2026-12-23 | T14-T18 selesai; workflow CI dibuat (T13). |
+| 2026-12-24 | T13 selesai: CI lulus di Linux dan Windows. GUI desktop versi 1 dibuat di `gui/`. |

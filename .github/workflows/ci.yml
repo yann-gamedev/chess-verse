@@ -27,3 +27,28 @@ jobs:
         run: cmake --build build --config ${{ matrix.build_type }} --parallel
       - name: Test
         run: ctest --test-dir build -C ${{ matrix.build_type }} --output-on-failure
+
+  gui:
+    name: GUI
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: gui
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: gui/package-lock.json
+      - run: npm ci
+      - name: Build engine
+        run: npm run engine
+      - name: Build interface
+        run: npm run build
+      - name: Test interface
+        run: npm test
+      - name: Test app
+        run: cargo test --locked
+        working-directory: gui/src-tauri
